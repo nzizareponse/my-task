@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - SmartPark Payroll</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1><i class="fas fa-car"></i> SmartPark Payroll System</h1>
+            <p>Payroll Reports & Analytics</p>
+        </div>
+    </header>
+
+    <nav class="navbar">
+        <div class="container">
+            <ul>
+                <li><a href="index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                <li><a href="departments.html"><i class="fas fa-building"></i> Departments</a></li>
+                <li><a href="employees.html"><i class="fas fa-users"></i> Employees</a></li>
+                <li><a href="payroll.html"><i class="fas fa-calculator"></i> Payroll</a></li>
+                <li><a href="reports.html" class="active"><i class="fas fa-chart-bar"></i> Reports</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div style="display: grid; grid-template-columns: 1fr 300px; gap: 2rem; margin-bottom: 2rem;">
+            <div class="table-container">
+                <div class="mb-3" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <h2><i class="fas fa-file-alt"></i> Payroll Summary</h2>
+                    <div>
+                        <input type="month" id="reportMonth" style="padding: 0.75rem; border: 2px solid #e1e8ed; border-radius: 10px;">
+                        <button onclick="generateReport()" class="btn btn-primary" style="margin-left: 0.5rem;"><i class="fas fa-filter"></i> Filter</button>
+                        <button onclick="exportCurrentReport()" class="btn btn-primary" style="margin-left: 0.5rem;"><i class="fas fa-download"></i> Export CSV</button>
+                    </div>
+                </div>
+                
+                <table id="reportTable">
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Department</th>
+                            <th>Gross (RWF)</th>
+                            <th>Deductions (RWF)</th>
+                            <th>Net (RWF)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTableBody">
+                    </tbody>
+                </table>
+            </div>
+            
+            <div style="display: grid; grid-template-rows: auto 1fr; gap: 2rem;">
+                <!-- Summary Cards -->
+                <div class="stats-grid" style="grid-template-columns: 1fr; gap: 1rem;">
+                    <div class="stat-card">
+                        <i class="fas fa-file-invoice-dollar"></i>
+                        <div>
+                            <h3 id="totalGross">0</h3>
+                            <p>Total Gross Salary</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-minus-circle"></i>
+                        <div>
+                            <h3 id="totalDeductions">0</h3>
+                            <p>Total Deductions</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-money-bill-wave"></i>
+                        <div>
+                            <h3 id="totalNet">0</h3>
+                            <p>Total Net Payroll</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Charts -->
+                <div class="stat-card">
+                    <h3>Payroll Distribution by Department</h3>
+                    <canvas id="deptChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/app.js"></script>
+    <script src="js/data.js"></script>
+    <script>
+        let deptChart = null;
+        let currentReportMonth = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('reportMonth').value = new Date().toISOString().slice(0, 7);
+            currentReportMonth = document.getElementById('reportMonth').value;
+            generateReport();
+        });
+
+        function generateReport() {
+            currentReportMonth = document.getElementById('reportMonth').value || new Date().toISOString().slice(0, 7);
+            
+            // Filter payrolls for selected month
+            const monthPayrolls = DATA.payrolls.filter(p => p.month === currentReportMonth);
+            
+            // Generate table
+            const tbody = document.getElementById('reportTableBody');
+            tbody.innerHTML = '';
+            
+            let totalGross = 0, totalDeductions = 0, totalNet = 0;
+            
+            monthPayrolls.forEach(payroll => {
+                const emp = DataOps.getEmployeeById(payroll.employeeId);
+                if (!emp) return;
+                
+                const row = `
+                    <tr>
+                        <td>${emp.firstName} ${emp.lastName}</td>
+                        <td>${DataOps.getDepartmentName(emp.departmentId)}</td>
+                        <td>${payroll.grossSalary.toLocaleString()}</td>
+                        <td>${payroll.totalDeduction.toLocaleString()}</td>
+                        <td><strong>${payroll.netSalary.toLocaleString()}</strong></td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+                
+                totalGross += payroll.grossSalary;
+                totalDeductions += payroll.totalDeduction;
+                totalNet += payroll.netSalary;
+            });
+            
+            // Update summary cards
+            document.getElementById('totalGross').textContent = totalGross.toLocaleString();
+            document.getElementById('totalDeductions').textContent = totalDeductions.toLocaleString();
+            document.getElementById('totalNet').textContent = totalNet.toLocaleString();
+            
+            // Update chart
+            updateDepartmentChart(monthPayrolls);
+        }
+
+        function updateDepartmentChart(payrolls) {
+            const deptTotals = {};
+            DATA.departments.forEach(dept => {
+                deptTotals[dept.name] = 0;
+            });
+            
+            payrolls.forEach(payroll => {
+                const emp = DataOps.getEmployeeById(payroll.employeeId);
+                if (emp) {
+                    const deptName = DataOps.getDepartmentName(emp.departmentId);
+                    deptTotals[deptName] = (deptTotals[deptName] || 0) + payroll.netSalary;
+                }
+            });
+            
+            const ctx = document.getElementById('deptChart').getContext('2d');
+            
+            if (deptChart) {
+                deptChart.destroy();
+            }
+            
+            deptChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(deptTotals),
+                    datasets: [{
+                        data: Object.values(deptTotals),
+                        backgroundColor: ['#3498db', '#e74c3c', '#2ecc71', '#f39c12', '#9b59b6'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        function exportCurrentReport() {
+            const monthPayrolls = DATA.payrolls.filter(p => p.month === currentReportMonth);
+            const reportData = monthPayrolls.map(payroll => {
+                const emp = DataOps.getEmployeeById(payroll.employeeId);
+                return {
+                    Employee: `${emp?.firstName || ''} ${emp?.lastName || ''}`,
+                    Department: DataOps.getDepartmentName(emp?.departmentId),
+                    'Gross Salary': payroll.grossSalary,
+                    Deductions: payroll.totalDeduction,
+                    'Net Salary': payroll.netSalary
+                };
+            });
+            
+            APP.exportToCSV(reportData, `SmartPark_Payroll_${currentReportMonth}.csv`, 
+                ['Employee', 'Department', 'Gross Salary', 'Deductions', 'Net Salary']);
+            
+            APP.showNotification('Report exported successfully!');
+        }
+    </script>
+</body>
+</html>

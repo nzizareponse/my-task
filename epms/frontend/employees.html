@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employees - SmartPark Payroll</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1><i class="fas fa-car"></i> SmartPark Payroll System</h1>
+            <p>Employee Management</p>
+        </div>
+    </header>
+
+    <nav class="navbar">
+        <div class="container">
+            <ul>
+                <li><a href="index.html"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                <li><a href="departments.html"><i class="fas fa-building"></i> Departments</a></li>
+                <li><a href="employees.html" class="active"><i class="fas fa-users"></i> Employees</a></li>
+                <li><a href="payroll.html"><i class="fas fa-calculator"></i> Payroll</a></li>
+                <li><a href="reports.html"><i class="fas fa-chart-bar"></i> Reports</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="table-container">
+            <div class="mb-3" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <h2><i class="fas fa-users"></i> Employees</h2>
+                <div>
+                    <input type="text" id="empSearch" placeholder="Search employees..." style="padding: 0.75rem; border: 2px solid #e1e8ed; border-radius: 10px; width: 250px;">
+                    <button onclick="openAddEmpModal()" class="btn btn-primary"><i class="fas fa-plus"></i> Add Employee</button>
+                </div>
+            </div>
+            
+            <table id="employeesTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Emp No</th>
+                        <th>Name</th>
+                        <th>Position</th>
+                        <th>Department</th>
+                        <th>Phone</th>
+                        <th>Hire Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="employeesTableBody">
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- Add/Edit Employee Modal -->
+    <div id="empModal" class="modal">
+        <div class="modal-content">
+            <h3 id="empModalTitle">Add Employee</h3>
+            <form id="empForm">
+                <div class="form-group">
+                    <label for="empNumber">Employee Number *</label>
+                    <input type="text" id="empNumber" name="empNumber" required pattern="[EMP]{3}[0-9]{3,}">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="firstName">First Name *</label>
+                        <input type="text" id="firstName" name="firstName" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="lastName">Last Name *</label>
+                        <input type="text" id="lastName" name="lastName" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="address">Address</label>
+                    <textarea id="address" name="address" rows="2"></textarea>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="position">Position *</label>
+                        <input type="text" id="position" name="position" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="telephone">Telephone</label>
+                        <input type="tel" id="telephone" name="telephone" pattern="\\+250 [0-9]{9}">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="gender">Gender *</label>
+                        <select id="gender" name="gender" required>
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="hireDate">Hire Date *</label>
+                        <input type="date" id="hireDate" name="hireDate" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="departmentId">Department *</label>
+                    <select id="departmentId" name="departmentId" required>
+                        <option value="">Select Department</option>
+                    </select>
+                </div>
+                <input type="hidden" id="empId">
+                <div class="btn-group">
+                    <button type="button" class="btn btn-danger close-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Employee</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script src="js/data.js"></script>
+    <script>
+        let editingEmpId = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadEmployees();
+            loadDepartmentsDropdown();
+            APP.setupSearch('employeesTable', 'empSearch');
+            
+            document.getElementById('empForm').addEventListener('submit', saveEmployee);
+        });
+
+        function loadDepartmentsDropdown() {
+            const select = document.getElementById('departmentId');
+            select.innerHTML = '<option value="">Select Department</option>';
+            DATA.departments.forEach(dept => {
+                select.innerHTML += `<option value="${dept.id}">${dept.code} - ${dept.name}</option>`;
+            });
+        }
+
+        function loadEmployees() {
+            const tbody = document.getElementById('employeesTableBody');
+            tbody.innerHTML = '';
+            
+            DATA.employees.forEach(emp => {
+                const deptName = DataOps.getDepartmentName(emp.departmentId);
+                
+                const row = `
+                    <tr>
+                        <td>${emp.id}</td>
+                        <td>${emp.empNumber}</td>
+                        <td>${emp.firstName} ${emp.lastName}</td>
+                        <td>${emp.position}</td>
+                        <td><span class="badge">${deptName}</span></td>
+                        <td>${emp.telephone || '-'}</td>
+                        <td>${new Date(emp.hireDate).toLocaleDateString()}</td>
+                        <td>
+                            <button onclick="editEmployee(${emp.id})" class="btn btn-primary" style="padding: 0.5rem; margin-right: 0.5rem;"><i class="fas fa-edit"></i></button>
+                            <button onclick="deleteEmployee(${emp.id})" class="btn btn-danger" style="padding: 0.5rem;"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        function openAddEmpModal() {
+            editingEmpId = null;
+            document.getElementById('empModalTitle').textContent = 'Add Employee';
+            document.getElementById('empForm').reset();
+            document.getElementById('hireDate').value = new Date().toISOString().split('T')[0];
+            APP.clearErrors();
+            loadDepartmentsDropdown();
+            APP.openModal('empModal');
+        }
+
+        function editEmployee(id) {
+            const emp = DataOps.getEmployeeById(id);
+            if (!emp) return;
+
+            editingEmpId = id;
+            document.getElementById('empModalTitle').textContent = 'Edit Employee';
+            document.getElementById('empId').value = emp.id;
+            document.getElementById('empNumber').value = emp.empNumber;
+            document.getElementById('firstName').value = emp.firstName;
+            document.getElementById('lastName').value = emp.lastName;
+            document.getElementById('address').value = emp.address || '';
+            document.getElementById('position').value = emp.position;
+            document.getElementById('telephone').value = emp.telephone || '';
+            document.getElementById('gender').value = emp.gender;
+            document.getElementById('hireDate').value = emp.hireDate;
+            document.getElementById('departmentId').value = emp.departmentId;
+            
+            APP.clearErrors();
+            APP.openModal('empModal');
+        }
+
+        function saveEmployee(e) {
+            e.preventDefault();
+            
+            const formData = {
+                empNumber: document.getElementById('empNumber').value.trim(),
+                firstName: document.getElementById('firstName').value.trim(),
+                lastName: document.getElementById('lastName').value.trim(),
+                address: document.getElementById('address').value.trim(),
+                position: document.getElementById('position').value.trim(),
+                telephone: document.getElementById('telephone').value.trim(),
+                gender: document.getElementById('gender').value,
+                hireDate: document.getElementById('hireDate').value,
+                departmentId: parseInt(document.getElementById('departmentId').value)
+            };
+
+            const rules = {
+                empNumber: { required: true, pattern: /^EMP[0-9]{3,}$/ },
+                firstName: { required: true, minLength: 2 },
+                lastName: { required: true, minLength: 2 },
+                position: { required: true, minLength: 2 },
+                gender: { required: true },
+                hireDate: { required: true },
+                departmentId: { required: true }
+            };
+
+            if (!APP.validateForm(formData, rules)) return;
+
+            if (editingEmpId) {
+                formData.id = parseInt(editingEmpId);
+                if (DataOps.updateEmployee(formData)) {
+                    APP.showNotification('Employee updated successfully!');
+                    loadEmployees();
+                }
+            } else {
+                if (DataOps.addEmployee(formData)) {
+                    APP.showNotification('Employee added successfully!');
+                    loadEmployees();
+                }
+            }
+
+            APP.closeModal();
+        }
+
+        function deleteEmployee(id) {
+            if (confirm('Are you sure you want to delete this employee? This will also delete their payroll records.')) {
+                if (DataOps.deleteEmployee(id)) {
+                    APP.showNotification('Employee deleted successfully!');
+                    loadEmployees();
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .badge {
+            background: #3498db;
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+    </style>
+</body>
+</html>
